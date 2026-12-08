@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Probabilidad y Estadística | Proyecto ESCOM - COVID-19</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']] }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" async></script>
+  <style>
+    :root {
+      --ipn-guinda: #6c1d45;
+      --escom-azul: #1f3864;
+      --bg-soft: #f4f6f9;
+    }
+    body { background-color: var(--bg-soft); font-family: 'Segoe UI', system-ui, sans-serif; }
+    .navbar-escom { background: linear-gradient(135deg, var(--ipn-guinda), var(--escom-azul)); }
+    .stat-card { border: none; border-radius: 12px; box-shadow: 0 3px 10px rgba(0,0,0,0.06); transition: transform .15s; }
+    .stat-card:hover { transform: translateY(-2px); }
+    .stat-value { font-size: 1.65rem; font-weight: 700; color: var(--escom-azul); }
+    .stat-label { font-size: 0.82rem; text-transform: uppercase; letter-spacing: .5px; color: #6c757d; font-weight: 600; }
+    .formula-box { background: #eef2f8; border-left: 4px solid var(--escom-azul); padding: 10px 14px; border-radius: 6px; font-size: 0.95rem; }
+    .nav-pills .nav-link.active { background-color: var(--escom-azul); }
+    .nav-pills .nav-link { color: var(--escom-azul); font-weight: 600; }
+  </style>
+</head>
+<body>
+
+<nav class="navbar navbar-dark navbar-escom py-3 mb-4 shadow-sm">
+  <div class="container">
+    <div>
+      <span class="badge bg-light text-dark mb-1">IPN • ESCOM • EQUIPO 1 </span>
+      <h4 class="text-white mb-0 fw-bold">Análisis Probabilístico y Estadístico: Efectos Adversos Vacuna COVID-19</h4>
+      <small class="text-white-50">Muestra ESCOM ISC + Familiares (n = <span id="badgeTotalN">100</span>) y Referencia Nacional México (N = 32 entidades)</small>
+    </div>
+  </div>
+</nav>
+
+<div class="container pb-5">
+  <!-- Pestañas principales -->
+  <ul class="nav nav-pills mb-4 bg-white p-2 rounded-3 shadow-sm" id="pills-tab" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="tab-mtc-btn" data-bs-toggle="pill" data-bs-target="#tab-mtc" type="button">
+        1. Medidas de Tendencia Central (MTC)
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-ic-btn" data-bs-toggle="pill" data-bs-target="#tab-ic" type="button">
+        2. Intervalos de Confianza (t-Student)
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-dist-btn" data-bs-toggle="pill" data-bs-target="#tab-dist" type="button">
+        3. VAD y VAC (Binomial, Poisson y Normal)
+      </button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="tab-live-btn" data-bs-toggle="pill" data-bs-target="#tab-live" type="button">
+        4. Simulador Encuesta en Vivo (+1 Registro)
+      </button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+    <!-- ==================== PESTAÑA 1: MTC ==================== -->
+    <div class="tab-pane fade show active" id="tab-mtc">
+      <div class="card stat-card p-3 mb-4">
+        <div class="row g-3 align-items-end">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Subgrupo de la Muestra ESCOM</label>
+            <select id="selGrupo" class="form-select" onchange="cargarMTC()">
+              <option value="Todos">Muestra Total ESCOM (n = 100)</option>
+              <option value="Estudiante ISC">Estudiantes ISC (n = 55)</option>
+              <option value="Familiar">Familiares de Estudiantes (n = 45)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Variable a Analizar</label>
+            <select id="selVariable" class="form-select" onchange="cargarMTC()">
+              <option value="Duracion_Horas" selected>Duración de Síntomas (horas)</option>
+              <option value="Duracion_Dias">Duración de Síntomas (días)</option>
+              <option value="Num_Sintomas">Número de Síntomas Reportados</option>
+              <option value="Dosis_Recibidas">Dosis Recibidas</option>
+              <option value="Edad">Edad (años)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <div class="formula-box text-center">
+              $\bar{x} = \dfrac{\sum x_i}{n}, \quad s^2 = \dfrac{\sum (x_i - \bar{x})^2}{n-1}$
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tarjetas de KPIs MTC -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-2">
+          <div class="card stat-card p-3 text-center">
+            <div class="stat-label">Tamaño ($n$)</div>
+            <div class="stat-value" id="kpiN">100</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card p-3 text-center">
+            <div class="stat-label">Media ($\bar{x}$)</div>
+            <div class="stat-value" id="kpiMedia">52.20</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card p-3 text-center">
+            <div class="stat-label">Mediana ($\tilde{x}$)</div>
+            <div class="stat-value" id="kpiMediana">48.0</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card p-3 text-center">
+            <div class="stat-label">Moda ($Mo$)</div>
+            <div class="stat-value" style="font-size:1.25rem; line-height:2.3rem;" id="kpiModa">48</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card p-3 text-center">
+            <div class="stat-label">Varianza ($s^2$)</div>
+            <div class="stat-value" id="kpiVar">1281.09</div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card p-3 text-center">
+            <div class="stat-label">Desv. Est. ($s$)</div>
+            <div class="stat-value" id="kpiStd">35.79</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-lg-5">
+          <div class="card stat-card p-3 h-100">
+            <h6 class="fw-bold text-secondary mb-3">Distribución de Frecuencias de la Variable</h6>
+            <canvas id="chartMTC" height="230"></canvas>
+          </div>
+        </div>
+        <div class="col-lg-7">
+          <div class="card stat-card p-3 h-100">
+            <h6 class="fw-bold text-secondary mb-3">Tabla Resumen Completa del Subgrupo</h6>
+            <div class="table-responsive">
+              <table class="table table-hover table-sm align-middle">
+                <thead class="table-dark">
+                  <tr>
+                    <th>Variable</th>
+                    <th class="text-center">n</th>
+                    <th class="text-center">Media ($\bar{x}$)</th>
+                    <th class="text-center">Mediana</th>
+                    <th class="text-center">Moda</th>
+                    <th class="text-center">Varianza ($s^2$)</th>
+                    <th class="text-center">Desv. Est. ($s$)</th>
+                  </tr>
+                </thead>
+                <tbody id="tablaMTCBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== PESTAÑA 2: INTERVALOS DE CONFIANZA ==================== -->
+    <div class="tab-pane fade" id="tab-ic">
+      <div class="card stat-card p-4">
+        <h5 class="fw-bold mb-3">Estimación de la Media Poblacional ($\mu$) con Varianza Desconocida</h5>
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Grupo</label>
+            <select id="icGrupo" class="form-select" onchange="cargarIC()">
+              <option value="Todos">Muestra Total ESCOM (n = 100)</option>
+              <option value="Estudiante ISC">Estudiantes ISC (n = 55)</option>
+              <option value="Familiar">Familiares (n = 45)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Variable</label>
+            <select id="icVariable" class="form-select" onchange="cargarIC()">
+              <option value="Duracion_Horas" selected>Duración de Síntomas (horas)</option>
+              <option value="Duracion_Dias">Duración de Síntomas (días)</option>
+              <option value="Num_Sintomas">Número de Síntomas</option>
+              <option value="Edad">Edad (años)</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-semibold">Nivel de Confianza ($1 - \alpha$)</label>
+            <select id="icNivel" class="form-select" onchange="cargarIC()">
+              <option value="0.95" selected>95% de Confianza (α = 0.05)</option>
+              <option value="0.99">99% de Confianza (α = 0.01)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="formula-box mb-4 text-center">
+          $$\bar{x} - t_{\alpha/2,\, n-1}\left(\frac{s}{\sqrt{n}}\right) \le \mu \le \bar{x} + t_{\alpha/2,\, n-1}\left(\frac{s}{\sqrt{n}}\right)$$
+        </div>
+
+        <div class="row g-3 text-center">
+          <div class="col-md-3">
+            <div class="p-3 bg-light rounded-3">
+              <div class="stat-label">Valor Crítico $t_{\alpha/2}$</div>
+              <div class="stat-value" id="icTCrit">1.9842</div>
+              <small class="text-muted">g.l. = <span id="icGL">99</span></small>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="p-3 bg-light rounded-3">
+              <div class="stat-label">Margen de Error ($E$)</div>
+              <div class="stat-value" id="icError">± 7.1019</div>
+            </div>
+          </div>
+          <div class="col-md-6">
+            <div class="p-3 rounded-3 text-white" style="background-color: var(--escom-azul);">
+              <div class="small text-uppercase opacity-75">Intervalo de Confianza al <span id="icPctLabel">95</span>% para $\mu$</div>
+              <div class="fs-3 fw-bold mt-1">[ <span id="icLimInf">45.0981</span> , <span id="icLimSup">59.3019</span> ]</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== PESTAÑA 3: VAD Y VAC ==================== -->
+    <div class="tab-pane fade" id="tab-dist">
+      <div class="row g-4">
+        <!-- Binomial -->
+        <div class="col-lg-6">
+          <div class="card stat-card p-4 h-100">
+            <h5 class="fw-bold text-primary">VAD 1: Distribución Binomial (Muestra ESCOM)</h5>
+            <p class="small text-muted">Probabilidad de que $k$ de $n$ estudiantes/familiares presenten $\ge 1$ síntoma según la marca de vacuna.</p>
+            <div class="row g-2 mb-3">
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">Vacuna</label>
+                <select id="binVacuna" class="form-select form-select-sm" onchange="cargarDist()">
+                  <option value="Todas">Todas (p = 0.82)</option>
+                  <option value="Pfizer-BioNTech">Pfizer-BioNTech</option>
+                  <option value="AstraZeneca">AstraZeneca</option>
+                  <option value="Moderna">Moderna</option>
+                  <option value="Sputnik V">Sputnik V</option>
+                  <option value="Sinovac">Sinovac</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">Ensayos ($n$): <span id="lblBinN">20</span></label>
+                <input type="range" class="form-range" id="binN" min="5" max="50" value="20" oninput="document.getElementById('lblBinN').innerText=this.value; cargarDist();" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">Éxitos ($k$): <span id="lblBinK">16</span></label>
+                <input type="range" class="form-range" id="binK" min="0" max="50" value="16" oninput="document.getElementById('lblBinK').innerText=this.value; cargarDist();" />
+              </div>
+            </div>
+            <div class="alert alert-primary py-2 small mb-3">
+              $p =$ <strong id="binP">0.82</strong> &nbsp;|&nbsp;
+              $P(X = k) =$ <strong id="binProbEx">0.2182</strong> &nbsp;|&nbsp;
+              $P(X \le k) =$ <strong id="binProbAc">0.5886</strong> &nbsp;|&nbsp;
+              $E[X] =$ <strong id="binEsp">16.4</strong>
+            </div>
+            <canvas id="chartBinom" height="170"></canvas>
+          </div>
+        </div>
+
+        <!-- Poisson -->
+        <div class="col-lg-6">
+          <div class="card stat-card p-4 h-100">
+            <h5 class="fw-bold text-success">VAD 2: Distribución de Poisson (Datos México)</h5>
+            <p class="small text-muted">ESAVI graves por cada $100,000$ dosis aplicadas en México ($211.74\text{ M}$ dosis DGE/CNE).</p>
+            <div class="row g-2 mb-3">
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">Criterio DGE/OMS</label>
+                <select id="poisTipo" class="form-select form-select-sm" onchange="cargarDist()">
+                  <option value="notificados">Notificados (λ₀ = 0.6106)</option>
+                  <option value="confirmados">Confirmados A1 (λ₀ = 0.0987)</option>
+                </select>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">Lotes 100k: <span id="lblPoisL">5</span></label>
+                <input type="range" class="form-range" id="poisLotes" min="1" max="20" value="5" oninput="document.getElementById('lblPoisL').innerText=this.value; cargarDist();" />
+              </div>
+              <div class="col-md-4">
+                <label class="form-label small fw-bold">Eventos ($k$): <span id="lblPoisK">3</span></label>
+                <input type="range" class="form-range" id="poisK" min="0" max="15" value="3" oninput="document.getElementById('lblPoisK').innerText=this.value; cargarDist();" />
+              </div>
+            </div>
+            <div class="alert alert-success py-2 small mb-3">
+              $\lambda =$ <strong id="poisLam">3.053</strong> &nbsp;|&nbsp;
+              $P(X = k) =$ <strong id="poisProbEx">0.2238</strong> &nbsp;|&nbsp;
+              $P(X \le k) =$ <strong id="poisProbAc">0.6363</strong>
+            </div>
+            <canvas id="chartPoisson" height="170"></canvas>
+          </div>
+        </div>
+
+        <!-- VAC Normal -->
+        <div class="col-12">
+          <div class="card stat-card p-4">
+            <h5 class="fw-bold text-dark">VAC: Distribución Normal Nacional ($N = 32$ Entidades Federativas)</h5>
+            <p class="small text-muted mb-3">Tasa estatal de ESAVI no grave por cada $1,000$ dosis en México ($\mu = 0.3505\text{‰}$, $\sigma = 0.2407\text{‰}$, $\sigma^2 = 0.0580$).</p>
+            <div class="row g-3 align-items-center">
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Selecciona Entidad o Tasa ($X$)</label>
+                <select id="normX" class="form-select" onchange="cargarDist()">
+                  <option value="0.384" selected>Ciudad de México — CDMX (0.384‰)</option>
+                  <option value="0.147">Estado de México — MEX (0.147‰)</option>
+                  <option value="0.288">Tasa Nacional Ponderada (0.288‰)</option>
+                  <option value="1.083">Máximo Estatal — Tabasco (1.083‰)</option>
+                  <option value="0.056">Mínimo Estatal — Chiapas/Guerrero (0.056‰)</option>
+                </select>
+              </div>
+              <div class="col-md-8">
+                <div class="row g-2 text-center">
+                  <div class="col-4">
+                    <div class="p-2 bg-light rounded">
+                      <div class="stat-label">Puntaje $Z$</div>
+                      <div class="fs-4 fw-bold text-primary" id="normZ">+0.14</div>
+                    </div>
+                  </div>
+                  <div class="col-4">
+                    <div class="p-2 bg-light rounded">
+                      <div class="stat-label">$P(X \le x)$</div>
+                      <div class="fs-4 fw-bold text-dark" id="normMenor">55.53%</div>
+                    </div>
+                  </div>
+                  <div class="col-4">
+                    <div class="p-2 bg-light rounded">
+                      <div class="stat-label">$P(X > x)$</div>
+                      <div class="fs-4 fw-bold text-dark" id="normMayor">44.47%</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== PESTAÑA 4: SIMULADOR EN VIVO ==================== -->
+    <div class="tab-pane fade" id="tab-live">
+      <div class="card stat-card p-4">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <h5 class="fw-bold mb-1">Agregar Encuestado en Vivo Durante la Exposición</h5>
+            <p class="small text-muted mb-0">Ingresa los datos de un compañero o de la profesora y observa cómo se actualizan la Media, Mediana, Moda, Varianza e IC.</p>
+          </div>
+          <button class="btn btn-outline-danger btn-sm" onclick="resetMuestra()">Restaurar n = 100</button>
+        </div>
+        <form id="formLive" class="row g-3" onsubmit="agregarRegistro(event)">
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Grupo</label>
+            <select id="liveGrupo" class="form-select">
+              <option value="Estudiante ISC">Estudiante ISC</option>
+              <option value="Familiar">Familiar</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">Edad</label>
+            <input type="number" id="liveEdad" class="form-control" value="20" min="15" max="95" required />
+          </div>
+          <div class="col-md-3">
+            <label class="form-label fw-semibold">Vacuna Principal</label>
+            <select id="liveVacuna" class="form-select">
+              <option value="Pfizer-BioNTech">Pfizer-BioNTech</option>
+              <option value="AstraZeneca">AstraZeneca</option>
+              <option value="Moderna">Moderna</option>
+              <option value="Sputnik V">Sputnik V</option>
+              <option value="Sinovac">Sinovac</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">No. Síntomas</label>
+            <input type="number" id="liveSintomas" class="form-control" value="2" min="0" max="10" required />
+          </div>
+          <div class="col-md-2">
+            <label class="form-label fw-semibold">Duración (días)</label>
+            <input type="number" step="0.5" id="liveDias" class="form-control" value="2.0" min="0" max="15" required />
+          </div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-primary px-4">Agregar a la Muestra y Recalcular</button>
+            <span id="liveMsg" class="ms-3 text-success fw-semibold"></span>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  let chartMTC = null, chartBinom = null, chartPoisson = null;
+
+  async function cargarMTC() {
+    const grupo = document.getElementById("selGrupo").value;
+    const variable = document.getElementById("selVariable").value;
+    const res = await fetch(`/api/mtc?grupo=${encodeURIComponent(grupo)}&variable=${encodeURIComponent(variable)}`);
+    const data = await res.json();
+
+    document.getElementById("kpiN").innerText = data.n;
+    document.getElementById("kpiMedia").innerText = data.media;
+    document.getElementById("kpiMediana").innerText = data.mediana;
+    document.getElementById("kpiModa").innerText = data.moda;
+    document.getElementById("kpiVar").innerText = data.varianza;
+    document.getElementById("kpiStd").innerText = data.desv_est;
+
+    const tbody = document.getElementById("tablaMTCBody");
+    tbody.innerHTML = "";
+    data.tabla.forEach(row => {
+      tbody.innerHTML += `
+        <tr>
+          <td class="fw-semibold">${row.variable}</td>
+          <td class="text-center">${row.n}</td>
+          <td class="text-center">${row.media}</td>
+          <td class="text-center">${row.mediana}</td>
+          <td class="text-center">${row.moda}</td>
+          <td class="text-center">${row.varianza}</td>
+          <td class="text-center">${row.desv_est}</td>
+        </tr>`;
+    });
+
+    if (window.MathJax && MathJax.typesetPromise) {
+      MathJax.typesetPromise();
+    }
+
+    const ctx = document.getElementById("chartMTC").getContext("2d");
+    if (chartMTC) chartMTC.destroy();
+    chartMTC = new Chart(ctx, {
+      type: "bar",
+      data: {
+        labels: data.chart_labels,
+        datasets: [{
+          label: `Frecuencia (${data.variable_label})`,
+          data: data.chart_values,
+          backgroundColor: "#1f3864",
+          borderRadius: 6
+        }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+  }
+
+  async function cargarIC() {
+    const grupo = document.getElementById("icGrupo").value;
+    const variable = document.getElementById("icVariable").value;
+    const confianza = document.getElementById("icNivel").value;
+    const res = await fetch(`/api/ic?grupo=${encodeURIComponent(grupo)}&variable=${encodeURIComponent(variable)}&confianza=${confianza}`);
+    const data = await res.json();
+
+    document.getElementById("icTCrit").innerText = data.t_crit;
+    document.getElementById("icGL").innerText = data.gl;
+    document.getElementById("icError").innerText = "± " + data.margen_error;
+    document.getElementById("icPctLabel").innerText = data.confianza_pct;
+    document.getElementById("icLimInf").innerText = data.lim_inf;
+    document.getElementById("icLimSup").innerText = data.lim_sup;
+  }
+
+  async function cargarDist() {
+    const vacuna = document.getElementById("binVacuna").value;
+    const n_ensayos = document.getElementById("binN").value;
+    const k_exitos = document.getElementById("binK").value;
+    const tipo_poisson = document.getElementById("poisTipo").value;
+    const lotes_100k = document.getElementById("poisLotes").value;
+    const k_pois = document.getElementById("poisK").value;
+    const x_eval = document.getElementById("normX").value;
+
+    const url = `/api/distribuciones?vacuna=${encodeURIComponent(vacuna)}&n_ensayos=${n_ensayos}&k_exitos=${k_exitos}&tipo_poisson=${tipo_poisson}&lotes_100k=${lotes_100k}&k_pois=${k_pois}&x_eval=${x_eval}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    // Binomial
+    document.getElementById("binP").innerText = data.binomial.p;
+    document.getElementById("binProbEx").innerText = data.binomial.prob_exacta;
+    document.getElementById("binProbAc").innerText = data.binomial.prob_acum;
+    document.getElementById("binEsp").innerText = data.binomial.esperanza;
+
+    const ctxB = document.getElementById("chartBinom").getContext("2d");
+    if (chartBinom) chartBinom.destroy();
+    chartBinom = new Chart(ctxB, {
+      type: "bar",
+      data: {
+        labels: data.binomial.labels,
+        datasets: [{
+          label: "P(X = k)",
+          data: data.binomial.probs,
+          backgroundColor: data.binomial.labels.map(v => v == data.binomial.k ? "#dc3545" : "#0d6efd")
+        }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+
+    // Poisson
+    document.getElementById("poisLam").innerText = data.poisson.lambda;
+    document.getElementById("poisProbEx").innerText = data.poisson.prob_exacta;
+    document.getElementById("poisProbAc").innerText = data.poisson.prob_acum;
+
+    const ctxP = document.getElementById("chartPoisson").getContext("2d");
+    if (chartPoisson) chartPoisson.destroy();
+    chartPoisson = new Chart(ctxP, {
+      type: "bar",
+      data: {
+        labels: data.poisson.labels,
+        datasets: [{
+          label: "P(X = k)",
+          data: data.poisson.probs,
+          backgroundColor: data.poisson.labels.map(v => v == data.poisson.k ? "#dc3545" : "#198754")
+        }]
+      },
+      options: { responsive: true, plugins: { legend: { display: false } } }
+    });
+
+    // Normal
+    document.getElementById("normZ").innerText = (data.normal_mexico.z >= 0 ? "+" : "") + data.normal_mexico.z;
+    document.getElementById("normMenor").innerText = (data.normal_mexico.prob_menor * 100).toFixed(2) + "%";
+    document.getElementById("normMayor").innerText = (data.normal_mexico.prob_mayor * 100).toFixed(2) + "%";
+  }
+
+  async function agregarRegistro(e) {
+    e.preventDefault();
+    const payload = {
+      grupo: document.getElementById("liveGrupo").value,
+      edad: document.getElementById("liveEdad").value,
+      vacuna: document.getElementById("liveVacuna").value,
+      num_sintomas: document.getElementById("liveSintomas").value,
+      duracion_dias: document.getElementById("liveDias").value
+    };
+    const res = await fetch("/api/agregar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById("badgeTotalN").innerText = data.nuevo_total;
+      document.getElementById("liveMsg").innerText = `¡Registro #${data.id} agregado! Ahora n = ${data.nuevo_total}.`;
+      cargarMTC();
+      cargarIC();
+      cargarDist();
+    }
+  }
+
+  async function resetMuestra() {
+    const res = await fetch("/api/reset", { method: "POST" });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById("badgeTotalN").innerText = data.total;
+      document.getElementById("liveMsg").innerText = "Muestra restaurada a n = 100.";
+      cargarMTC();
+      cargarIC();
+      cargarDist();
+    }
+  }
+
+  window.addEventListener("DOMContentLoaded", () => {
+    cargarMTC();
+    cargarIC();
+    cargarDist();
+  });
+</script>
+</body>
+</html>
